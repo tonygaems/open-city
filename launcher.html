@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;height:100vh;background:linear-gradient(120deg,#05070f,#1a1240,#3b2607,#05070f);background-size:300% 300%;animation:m 12s infinite alternate;color:#fff;font-family:sans-serif;direction:rtl;text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center}@keyframes m{to{background-position:100% 100%}}h1{color:#e8c14a;font-size:40px;margin:6px}#bar{width:70%;height:14px;background:#fff2;border-radius:8px}#fill{height:100%;width:0;background:#e8c14a;border-radius:8px}button{margin:6px;padding:10px 26px;border-radius:12px;border:1px solid #e8c14a;background:#000a;color:#fff;font-size:16px;display:none}</style>
+<h1>OPEN CITY</h1><div id="v"></div><p id="s">جاري فحص التحديثات...</p><div id="bar"><div id="fill"></div></div><p id="d"></p><div><button id="p">إيقاف مؤقت</button><button id="r">إعادة المحاولة</button><button id="go">▶ ابدأ اللعبة</button></div>
+<script>const $=i=>document.getElementById(i),mb=n=>(n/1048576).toFixed(2)+' MB';let paused=false;
+function show(i,x){$(i).style.display=x?'inline-block':'none'}
+function ver(n){$('v').textContent='الإصدار الحالي '+n}
+function prog(d,t,sp){if(!t)return;$('s').textContent=d>=t?'جاري التحقق...':'جاري تحميل التحديث '+Math.floor(d*100/t)+'%';$('fill').style.width=d*100/t+'%';$('d').textContent=mb(d)+' / '+mb(t)+(sp?' · '+mb(sp)+'/s · باقي '+Math.ceil((t-d)/sp)+' ث':'');show('p',d<t)}
+function ready(n){ver(n);$('s').textContent='اللعبة جاهزة';$('fill').style.width='100%';show('p');show('r');show('go',1)}
+function fail(m,play){$('s').textContent=m;show('p');show('r',1);show('go',play)}
+$('p').onclick=()=>{paused=!paused;U.pause(paused);$('p').textContent=paused?'استئناف':'إيقاف مؤقت'};
+$('r').onclick=()=>{show('r');show('go');$('s').textContent='جاري المحاولة...';U.retry()};$('go').onclick=()=>U.start();</script>

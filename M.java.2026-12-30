@@ -1,0 +1,33 @@
+package c.city;
+import android.app.Activity; import android.os.Bundle; import android.webkit.*; import android.view.*; import android.content.SharedPreferences;
+import java.io.*; import java.net.*;
+public class M extends Activity {
+ static final String REPO="https://raw.githubusercontent.com/tonygaems/open-city/main/";
+ static final int BUILTIN=14; WebView w;
+ public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  w=new WebView(this);WebSettings s=w.getSettings();s.setJavaScriptEnabled(true);s.setAllowFileAccess(true);s.setAllowFileAccessFromFileURLs(true);s.setDomStorageEnabled(true);
+  w.setWebViewClient(new WebViewClient());w.setWebChromeClient(new WebChromeClient());setContentView(w);
+  show("جاري فحص التحديثات...");
+  new Thread(new Runnable(){public void run(){update();runOnUiThread(new Runnable(){public void run(){play();}});}}).start();}
+ void show(String t){w.loadDataWithBaseURL(null,"<meta charset=utf-8><body style='background:#000;color:#fff;text-align:center;padding-top:35vh;font-size:22px'>"+t,"text/html","utf-8",null);}
+ byte[] get(String u)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(u+"?t="+System.currentTimeMillis()).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(10000);
+  if(c.getResponseCode()!=200)throw new IOException();return read(c.getInputStream());}
+ static byte[] read(InputStream i)throws IOException{ByteArrayOutputStream o=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=i.read(b))>0)o.write(b,0,n);i.close();return o.toByteArray();}
+ File web(){File d=new File(getFilesDir(),"web");d.mkdirs();return d;}
+ void put(File f,byte[] d)throws IOException{FileOutputStream o=new FileOutputStream(f);o.write(d);o.close();}
+ void install()throws Exception{SharedPreferences p=getSharedPreferences("u",0);if(p.getInt("apk",0)==BUILTIN)return;
+  for(String n:getAssets().list("")){try{InputStream i=getAssets().open(n);put(new File(web(),n),read(i));}catch(IOException e){}}
+  p.edit().putInt("apk",BUILTIN).putInt("v",BUILTIN).apply();}
+ void say(final String t){runOnUiThread(new Runnable(){public void run(){show(t);}});}
+ void update(){try{install();}catch(Exception e){}
+  try{SharedPreferences p=getSharedPreferences("u",0);
+   String[] l=new String(get(REPO+"version.txt"),"UTF-8").trim().split("\\s+");int v=Integer.parseInt(l[0]);
+   if(v<=p.getInt("v",BUILTIN))return;
+   int n=l.length>1?l.length-1:1;String[] names=new String[n];
+   for(int k=0;k<n;k++){names[k]=l.length>1?l[k+1]:"index.html";if(!names[k].matches("[A-Za-z0-9_-]+\\.[A-Za-z0-9.]+"))return;
+    say("جاري تحميل التحديث "+(k+1)+" من "+n+"<br><progress value="+k+" max="+n+"></progress>");put(new File(web(),names[k]+".new"),get(REPO+names[k]));}
+   for(String f:names)if(!new File(web(),f+".new").renameTo(new File(web(),f)))return;
+   p.edit().putInt("v",v).apply();}catch(Exception e){}}
+ void play(){w.loadUrl("file://"+new File(web(),"index.html").getAbsolutePath());}
+ public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)getWindow().getDecorView().setSystemUiVisibility(5894);}
+}
