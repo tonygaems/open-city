@@ -1,0 +1,23 @@
+const assert=require('node:assert'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),WebSocket=require('ws');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'oc-'));process.env.PORT='0';process.env.DB_FILE=path.join(dir,'t.db');process.env.LOG_FILE=path.join(dir,'t.log');
+const boot=()=>{delete require.cache[require.resolve('./server')];const s=require('./server');return new Promise(r=>s.wss.on('listening',()=>r(s)))};
+const client=s=>new Promise(res=>{const ws=new WebSocket('ws://127.0.0.1:'+s.wss.address().port),q=[],w=[];ws.on('message',d=>{q.push(JSON.parse(d));w.forEach(f=>f())});
+ ws.on('open',()=>res({ws,send:o=>ws.send(JSON.stringify(o)),next:t=>new Promise((ok,no)=>{const to=setTimeout(()=>no(new Error('timeout '+t)),3000),f=()=>{const i=q.findIndex(m=>m.t===t);if(i>=0){clearTimeout(to);w.splice(w.indexOf(f),1);ok(q.splice(i,1)[0])}};w.push(f);f()})}))});
+const n=name=>console.log('PASS',name);
+(async()=>{let s=await boot();const A=await client(s),B=await client(s);
+ A.send({t:'register',user:'ali',pass:'password1'});const reg=await A.next('auth');assert.equal(reg.chars.length,4);n('register, 4 slots');
+ B.send({t:'register',user:'ali',pass:'password2'});await B.next('error');B.send({t:'login',user:'ali',pass:'wrong-pass'});await B.next('error');n('duplicate and wrong password rejected');
+ B.send({t:'register',user:'sara',pass:'password2'});await B.next('auth');
+ for(let i=0;i<4;i++){A.send({t:'create',slot:i,first:'Ali',last:'Test',gender:'male',look:{},cash:999999});var ch=await A.next('chars')}
+ assert(ch.chars.every(c=>c&&c.cash===500));n('four characters, client money ignored');A.send({t:'create',slot:4,first:'Ali',last:'Five',gender:'male'});await A.next('error');n('fifth rejected');
+ A.send({t:'delete',slot:3,confirm:'no'});await A.next('error');A.send({t:'delete',slot:3,confirm:'Ali'});assert.equal((await A.next('chars')).chars[3],null);n('delete needs confirmation');
+ B.send({t:'create',slot:0,first:'Sara',last:'Test',gender:'female'});await B.next('chars');
+ A.send({t:'select',slot:0});const a=(await A.next('state')).c;B.send({t:'select',slot:0});const b=(await B.next('state')).c;assert.notEqual(a.id,b.id);assert.equal((await B.next('pos')).id,a.id);n('two players, unique ids');
+ A.send({t:'pos',x:7,y:0,z:3,a:1,d:false});assert.equal((await B.next('pos')).x,7);n('movement sync');
+ A.send({t:'pos',x:300,y:0,z:300,a:1});assert.equal((await A.next('correct')).x,7);n('teleport rejected');
+ A.send({t:'bank',amount:200});assert.equal((await A.next('state')).c.bank,1200);A.send({t:'bank',amount:99999});await A.next('error');A.send({t:'buy',item:'water'});assert.equal((await A.next('state')).c.inventory.water,1);n('bank and inventory validated');
+ A.send({t:'select',slot:1});assert.equal((await A.next('state')).c.cash,500);n('character switch is independent');
+ assert.equal((await B.next('pos')).gone,a.id);s.stop();s=await boot();const C=await client(s);C.send({t:'login',user:'ali',pass:'password1'});const c=(await C.next('auth')).chars[0];
+ assert.deepEqual([c.cash,c.bank,c.x,c.inventory.water],[290,1200,7,1]);n('data persists after server restart');
+ C.send({t:'recover',user:'ali',code:reg.recovery,pass:'newpassword'});await C.next('ok');n('password recovery');
+ s.stop();console.log('ALL TESTS PASSED');process.exit(0)})().catch(e=>{console.error('FAIL',e);process.exit(1)});

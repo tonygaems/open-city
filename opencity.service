@@ -1,0 +1,10 @@
+[Unit]
+Description=Open City server
+After=network.target
+[Service]
+WorkingDirectory=/opt/opencity/server
+ExecStart=/usr/bin/node server.js
+Restart=always
+User=opencity
+[Install]
+WantedBy=multi-user.target

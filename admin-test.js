@@ -1,0 +1,25 @@
+const assert=require('node:assert'),zlib=require('node:zlib'),WebSocket=require('ws');process.env.PORT='0';const t='/tmp/a'+Date.now();process.env.DB_FILE=t+'.db';process.env.LOG_FILE=t+'.log';process.env.OWNER_KEY='owner-key-123456';
+const s=require('./server');
+function zip(name,text){const data=zlib.deflateRawSync(text),n=Buffer.from(name),l=Buffer.alloc(30),c=Buffer.alloc(46),e=Buffer.alloc(22);l.writeUInt32LE(0x04034b50);l.writeUInt16LE(8,8);l.writeUInt32LE(data.length,18);l.writeUInt16LE(n.length,26);
+ c.writeUInt32LE(0x02014b50);c.writeUInt16LE(8,10);c.writeUInt32LE(data.length,20);c.writeUInt16LE(n.length,28);e.writeUInt32LE(0x06054b50);e.writeUInt16LE(1,10);e.writeUInt32LE(46+n.length,12);e.writeUInt32LE(30+n.length+data.length,16);return Buffer.concat([l,n,data,c,n,e]).toString('base64')}
+const client=()=>new Promise(res=>{const ws=new WebSocket('ws://127.0.0.1:'+s.wss.address().port),q=[];ws.on('message',d=>q.push(JSON.parse(d)));ws.on('open',()=>res({ws,q,send:o=>ws.send(JSON.stringify(o)),
+ async next(t,f=()=>true){for(let i=0;i<300;i++){const k=q.findIndex(m=>m.t===t&&f(m));if(k>=0)return q.splice(k,1)[0];await new Promise(r=>setTimeout(r,10))}throw Error('timeout '+t+' '+JSON.stringify(q))},
+ async cmd(cmd,args){await new Promise(r=>setTimeout(r,40));q.length=0;this.send({t:'admin',cmd,args});const m=await Promise.race([this.next('admin',m=>m.cmd===cmd),this.next('error')]);return m}}))});
+const pass=n=>console.log('PASS',n);
+s.wss.on('listening',async()=>{try{const join=async u=>{const c=await client();c.send({t:'register',user:u,pass:'password1'});await c.next('auth');c.send({t:'create',slot:0,first:'Test',last:'User',gender:'male'});await c.next('chars');c.send({t:'select',slot:0});c.id=(await c.next('state')).c.id;return c};
+ const O=await join('owner'),U=await join('user'),M=await join('moder');
+ assert.equal((await U.cmd('status')).t,'error');assert.equal((await U.cmd('money',{id:U.id,amount:500})).t,'error');U.send({t:'claim',key:'wrong'});await U.next('error');pass('normal player denied, wrong owner key rejected');
+ O.send({t:'claim',key:'owner-key-123456'});await O.next('role');U.send({t:'claim',key:'owner-key-123456'});await U.next('error');pass('owner claim, only one owner');
+ assert.equal((await O.cmd('status')).data.players,3);assert.equal((await O.cmd('players')).data.length,3);pass('status and player list');
+ await O.cmd('role',{user:'moder',role:'mod'});assert.equal((await M.cmd('money',{id:U.id,amount:1})).t,'error');assert.equal((await M.cmd('kick',{id:O.id})).t,'error');assert.equal((await M.cmd('role',{user:'user',role:'admin'})).t,'error');pass('roles and hierarchy');
+ assert.equal((await O.cmd('money',{id:U.id,amount:250})).data.cash,750);assert.equal((await O.cmd('money',{id:U.id,amount:-9999})).data.cash,0);pass('give and remove money');
+ await O.cmd('job',{id:U.id,job:'police',rank:2});assert.equal((await O.cmd('factions')).data[0].faction,'police');await O.cmd('job',{id:U.id,job:'ambulance'});assert.equal((await O.cmd('factions')).data[0].faction,'ambulance');pass('jobs, police and medical');
+ await O.cmd('weather',{rain:true});assert((await O.cmd('status')).data.rain);await O.cmd('time',{hour:22});assert(Math.abs((await O.cmd('status')).data.hour-22)<.1);pass('weather and time');
+ const v=(await O.cmd('spawn',{id:U.id,type:1})).data.id;assert.equal((await O.cmd('vehicles')).data.length,1);await O.cmd('delveh',{id:v});assert.equal((await O.cmd('vehicles')).data.length,0);pass('spawn and delete vehicle');
+ const z=zip('manifest.json',JSON.stringify({name:'race_pack',jobs:{taxi:900},vehicles:[{type:1,color:255,x:10,z:10}]}));assert.equal((await M.cmd('upload',{zip:z})).t,'error');assert.equal((await O.cmd('upload',{zip:z})).data.name,'race_pack');assert.equal((await O.cmd('resources')).data[0].enabled,0);pass('zip upload and install, owner only');
+ await O.cmd('start',{name:'race_pack'});assert.equal((await O.cmd('vehicles')).data.length,1);await O.cmd('restart',{name:'race_pack'});assert.equal((await O.cmd('vehicles')).data.length,1);await O.cmd('stop',{name:'race_pack'});assert.equal((await O.cmd('vehicles')).data.length,0);pass('resource start, restart, stop');
+ assert.equal((await M.cmd('kick',{id:U.id})).t,'admin');await U.next('kicked').catch(()=>{});pass('kick');
+ const U2=await client();U2.send({t:'login',user:'user',pass:'password1'});await U2.next('auth');await O.cmd('ban',{id:U.id,reason:'test'});await U2.next('kicked').catch(()=>{});const U3=await client();U3.send({t:'login',user:'user',pass:'password1'});await U3.next('error');
+ assert.equal((await O.cmd('bans')).data[0].username,'user');await O.cmd('unban',{user:'user'});U3.send({t:'login',user:'user',pass:'password1'});await U3.next('auth');pass('ban and unban');
+ const l=(await O.cmd('logs')).data;assert(l.server.length&&['ban','unban','money','job','weather','time','spawn','delveh','upload','start','stop','restart','kick','role'].every(a=>l.admin.some(r=>r.action===a)));pass('logs: every action stored in database');
+ s.stop();console.log('ALL ADMIN TESTS PASSED');process.exit(0)}catch(e){console.error('FAIL',e);process.exit(1)}})
