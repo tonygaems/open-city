@@ -3,7 +3,7 @@ import android.app.Activity; import android.os.Bundle; import android.webkit.*; 
 import java.io.*;
 public class M extends Activity {
  static final String REPO="https://raw.githubusercontent.com/tonygaems/open-city/main/";
- static final int BUILTIN=16; WebView w; Updater up; boolean started,busy;
+ static final int BUILTIN=17; WebView w; Updater up; boolean started,busy;
  public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   w=new WebView(this);WebSettings s=w.getSettings();s.setJavaScriptEnabled(true);s.setAllowFileAccess(true);s.setAllowFileAccessFromFileURLs(true);s.setDomStorageEnabled(true);
   w.setWebViewClient(new WebViewClient(){public void onPageFinished(WebView v,String u){if(!started&&!busy)check();}});w.setWebChromeClient(new WebChromeClient(){public boolean onShowFileChooser(WebView v,ValueCallback<android.net.Uri[]> cb,FileChooserParams p){if(pick!=null)pick.onReceiveValue(null);pick=cb;try{startActivityForResult(p.createIntent().setType("*/*"),1);}catch(Exception e){pick=null;return false;}return true;}});w.addJavascriptInterface(this,"U");setContentView(w);

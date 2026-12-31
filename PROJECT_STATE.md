@@ -1,4 +1,4 @@
-# OPEN CITY MOBILE RP — state (2026-12-30, Phase 2 done, APK 10.0)
+# OPEN CITY MOBILE RP — state (2026-12-31, APK 11.0: graphics fix)
 ## Architecture
 Android WebView APK (Three.js r128) + Node.js WebSocket server (server/). Not Godot.
 ## Works (tested as noted)
@@ -16,4 +16,4 @@ World expansion (districts, airport, bridges, tunnels, beaches, interiors, strea
 - Offline money is client-side. Server has no collision check.
 - Phone test of update 13 was never confirmed.
 ## Next
-1. Owner tests APK 10.0 (online, dashboard, file upload). 2. Hosting (wss). 3. Police/ambulance gameplay. 4. Server browser. 5. Content packs.
+1. Owner confirms graphics on phone (APK 11.0 or content v17). 2. Hosting (wss). 3. Police/ambulance gameplay. 4. Server browser. 5. Content packs.

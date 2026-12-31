@@ -8,3 +8,6 @@ Created Updater.java, launcher.html, content-tools/*, build.sh, docs, BACKUP/. M
 ## 2026-12-30 Phase 2: administration
 Created server/admin.js, admin-test.js, ui-test.js, assets/admin.js. Modified server.js, db.js (migration 2), package.json, online.js, index.html, M.java (file chooser), manifest (APK 10.0).
 npm test: 12 base + 13 admin checks pass. node ui-test.js (headless dashboard vs real server) passes. Fixed: test hit 40 msg/s rate limit. NOT tested on a phone.
+## 2026-12-31 Graphics fix (APK 11.0 / content v17)
+Cause: the sky ShaderMaterial lacked <encodings_fragment>, so the PMREM (RGBE) environment map decoded as near-infinite light (white on phone, black in SwiftShader). Fixed; also new asphalt/sidewalk textures, anisotropy, envMapIntensity per material, lower sun, brighter night.
+Test: content-tools/render-test/main.js in Electron 33 (Chromium WebGL2, SwiftShader): day, rain, night, driving rendered correctly. Not yet confirmed on a phone.
