@@ -13,7 +13,7 @@ function save(p){const c=p.c;if(c)q('UPDATE characters SET cash=?,bank=?,job=?,x
 const wss=new WebSocketServer({port:PORT,maxPayload:400000});
 const send=(ws,o)=>ws.readyState===1&&ws.send(JSON.stringify(o));
 const others=(p,o)=>{for(const x of online.values())if(x!==p)send(x.ws,o)};
-function exit(p){if(!p.c)return;save(p);online.delete(p.c.id);others(p,{t:'pos',gone:p.c.id});log('leave',{char:p.c.id});p.c=null}
+function exit(p){if(!p.c)return;voice.leave(p);save(p);online.delete(p.c.id);others(p,{t:'pos',gone:p.c.id});log('leave',{char:p.c.id});p.c=null}
 const state=p=>send(p.ws,{t:'state',c:p.c});
 const name=v=>typeof v==='string'&&/^[\p{L}]{2,16}$/u.test(v);
 const color=v=>/^#[0-9a-f]{6}$/i.test(v)?v:'#ffffff';
@@ -50,13 +50,14 @@ const H={
 };
 function pos(p){return{t:'pos',id:p.c.id,x:p.c.x,y:p.y||0,z:p.c.z,a:p.c.a,d:!!p.d,m:!!p.m,ch:p.c.gender==='female'?'freya':'matt_l',name:p.c.first+' '+p.c.last}}
 const admin=require('./admin')({db,q,log,H,online,send,exit,state,save,view,PAY,PRICE,LOG,clients:new Set()});
+const voice=require('./voice')({H,online,send,log});
 wss.on('connection',(ws,req)=>{const p={ws,ip:req.socket.remoteAddress,n:0,w:Date.now()};admin.ctx.clients.add(p);
- ws.on('message',raw=>{if(Date.now()-p.w>1000){p.w=Date.now();p.n=0}if(++p.n>40||(raw.length>4096&&p.role!=='owner'))return;
+ ws.on('message',raw=>{if(Date.now()-p.w>1000){p.w=Date.now();p.n=0}if(++p.n>(raw.includes('"vsig"')?200:40)||(raw.length>(raw.includes('"vsig"')?20000:4096)&&p.role!=='owner'))return;
   try{const m=JSON.parse(raw);if(!Object.hasOwn(H,m.t))return;if(!p.aid&&!['register','login','recover'].includes(m.t))return send(ws,{t:'error',msg:'سجل دخول أول'});
    const e=H[m.t](p,m);if(e)send(ws,{t:'error',msg:e})}catch(e){log('error',{msg:e.message})}});
  ws.on('close',()=>{admin.ctx.clients.delete(p);exit(p)});ws.on('error',()=>{})});
 const timer=setInterval(()=>online.forEach(save),15000);
-function stop(){clearInterval(timer);[...online.values()].forEach(exit);wss.clients.forEach(c=>c.terminate());wss.close();db.close()}
+function stop(){clearInterval(timer);voice.stop();[...online.values()].forEach(exit);wss.clients.forEach(c=>c.terminate());wss.close();db.close()}
 process.on('SIGINT',()=>{stop();process.exit()});process.on('SIGTERM',()=>{stop();process.exit()});
 wss.on('listening',()=>console.log('Open City server on port '+wss.address().port));
 module.exports={wss,stop};

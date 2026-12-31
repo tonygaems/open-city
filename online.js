@@ -12,7 +12,7 @@ function paint(){if(!body.m||(painted===body.m&&paint.key===JSON.stringify(look)
  body.m.traverse(o=>{if(!o.isMesh)return;const m=o.userData.base||(o.userData.base=o.material),n=m.name;const k=/hair|scalp|brow/i.test(n)?'hair':/shirt|jean|top|skirt|stocking/i.test(n)?'cloth':/skin|^body/i.test(n)?'skin':null;if(k&&look[k]){o.material=m.clone();o.material.color.set(look[k])}})}
 function money(c){Object.assign(me,{cash:c.cash,bank:c.bank})}
 window.OC={out,up:()=>ws&&ws.readyState===1,leave:()=>$('mb').onclick()};
-function msg(m){if(window.OCA&&OCA(m))return;if(m.t==='error')return alert(m.msg);if(m.t==='ok')return toast(m.msg);
+function msg(m){if(window.OCV&&OCV(m))return;if(window.OCA&&OCA(m))return;if(m.t==='error')return alert(m.msg);if(m.t==='ok')return toast(m.msg);
  if(m.t==='auth'){chars=m.chars;if(m.recovery)alert('احفظ رمز الاسترجاع: '+m.recovery);return select()}
  if(m.t==='chars'){chars=m.chars;return select()}
  if(m.t==='logout')return login();

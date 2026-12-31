@@ -1,0 +1,2 @@
+const {spawn}=require('child_process');process.env.PORT='0';process.env.DB_FILE='/tmp/v'+Date.now()+'.db';process.env.LOG_FILE='/tmp/v.log';const s=require('./server');
+s.wss.on('listening',()=>{const p=spawn('xvfb-run',['-a','/home/claude/gltest/node_modules/electron/dist/electron','--no-sandbox','../content-tools/render-test/voice.js',require('path').resolve('..')],{env:{...process.env,PORT:String(s.wss.address().port)},stdio:['ignore','inherit','ignore']});p.on('exit',c=>{s.stop();process.exit(c)})});

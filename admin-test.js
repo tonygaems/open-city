@@ -4,7 +4,7 @@ function zip(name,text){const data=zlib.deflateRawSync(text),n=Buffer.from(name)
  c.writeUInt32LE(0x02014b50);c.writeUInt16LE(8,10);c.writeUInt32LE(data.length,20);c.writeUInt16LE(n.length,28);e.writeUInt32LE(0x06054b50);e.writeUInt16LE(1,10);e.writeUInt32LE(46+n.length,12);e.writeUInt32LE(30+n.length+data.length,16);return Buffer.concat([l,n,data,c,n,e]).toString('base64')}
 const client=()=>new Promise(res=>{const ws=new WebSocket('ws://127.0.0.1:'+s.wss.address().port),q=[];ws.on('message',d=>q.push(JSON.parse(d)));ws.on('open',()=>res({ws,q,send:o=>ws.send(JSON.stringify(o)),
  async next(t,f=()=>true){for(let i=0;i<300;i++){const k=q.findIndex(m=>m.t===t&&f(m));if(k>=0)return q.splice(k,1)[0];await new Promise(r=>setTimeout(r,10))}throw Error('timeout '+t+' '+JSON.stringify(q))},
- async cmd(cmd,args){await new Promise(r=>setTimeout(r,40));q.length=0;this.send({t:'admin',cmd,args});const m=await Promise.race([this.next('admin',m=>m.cmd===cmd),this.next('error')]);return m}}))});
+ async cmd(cmd,args){await new Promise(r=>setTimeout(r,40));q.length=0;this.send({t:'admin',cmd,args});for(let i=0;i<300;i++){const k=q.findIndex(m=>m.t==='error'||(m.t==='admin'&&m.cmd===cmd));if(k>=0)return q.splice(k,1)[0];await new Promise(r=>setTimeout(r,10))}throw Error('timeout '+cmd)}}))});
 const pass=n=>console.log('PASS',n);
 s.wss.on('listening',async()=>{try{const join=async u=>{const c=await client();c.send({t:'register',user:u,pass:'password1'});await c.next('auth');c.send({t:'create',slot:0,first:'Test',last:'User',gender:'male'});await c.next('chars');c.send({t:'select',slot:0});c.id=(await c.next('state')).c.id;return c};
  const O=await join('owner'),U=await join('user'),M=await join('moder');
