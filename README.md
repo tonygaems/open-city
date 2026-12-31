@@ -38,3 +38,8 @@
 API: {t:"claim",key} و {t:"admin",cmd,args}. الأوامر: status, players, logs, kick{id}, ban{id,reason}, bans, unban{user}, money{id,amount}, job{id,job,rank}, factions, weather{rain}, time{hour}, spawn{id,type,color}, vehicles, delveh{id}, resources, start/stop/restart{name}, upload{zip:base64}, role{user,role}. id = رقم الشخصية. رسائل إضافية: role, world, veh, vmove, kicked.
 Resource = ملف ZIP (حتى 256KB) فيه manifest.json، بيانات فقط بدون تنفيذ كود:
 {"name":"race_pack","version":"1","jobs":{"taxi":900},"prices":{"water":5},"vehicles":[{"type":1,"color":255,"x":10,"z":10}]}
+
+## الصوت (WebRTC)
+في اللعبة أونلاين: اضغط 🎙️ لتشغيل الصوت، و🔊 للإعدادات. السيرفر يقرر منو يسمع منو (قرب 30 متر، قناة، مكالمة)، والصوت نفسه يمشي مباشرة بين اللاعبين.
+رسائل: von, voff, vch{ch: ''|police|ems|g:name}, vtalk{to: ''|near|radio|call}, vsig{to,data}, call{to}, answer{yes}, hangup. الردود: vready, vpeers, vsig, vring, vend.
+على بيانات الموبايل غالباً تحتاج TURN (مثلاً coturn على نفس الـVPS): عبّي TURN_URL/TURN_USER/TURN_PASS في .env. بيانات TURN توصل لكل لاعب مشغل الصوت، فاستعمل حساب مخصص إله.
