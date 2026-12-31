@@ -1,23 +1,30 @@
-// Signalling and permissions only: audio goes peer to peer over WebRTC.
-const RANGE=30;
-module.exports=({H,online,send,log})=>{const calls=new Map();
- const ice=()=>{const a=[{urls:process.env.STUN_URL||'stun:stun.l.google.com:19302'}];if(process.env.TURN_URL)a.push({urls:process.env.TURN_URL,username:process.env.TURN_USER,credential:process.env.TURN_PASS});return a};
- const get=id=>online.get(id),name=p=>p.c.first+' '+p.c.last;
- const allowed=(p,ch)=>ch===''||(ch==='police'&&p.c.job==='police')||(ch==='ems'&&p.c.job==='ambulance')||/^g:[\p{L}\p{N}_-]{3,20}$/u.test(ch);
- const link=(a,b)=>{const r=[];if(Math.hypot(a.c.x-b.c.x,a.c.z-b.c.z)<=RANGE)r.push('near');if(a.ch&&a.ch===b.ch)r.push('radio');if(a.call===b.c.id&&b.call===a.c.id)r.push('call');return r};
- function update(){const list=[...online.values()],users=list.map(p=>({id:p.c.id,name:name(p),voice:!!p.voice}));
-  for(const p of list){if(!p.voice)continue;if(p.ch&&!allowed(p,p.ch))p.ch='';
-   const peers=list.filter(x=>x!==p&&x.voice).map(x=>({id:x.c.id,name:name(x),via:link(p,x),talk:x.talk||''})).filter(x=>x.via.length);
-   const msg={t:'vpeers',peers,users,ch:p.ch||'',call:p.call||0},key=JSON.stringify(msg);if(key!==p.vkey){p.vkey=key;send(p.ws,msg)}}}
- function hang(p){const o=p.c&&get(p.call||calls.get(p.c.id));if(o){o.call=0;calls.delete(o.c.id);send(o.ws,{t:'vend'})}p.call=0;if(p.c){calls.delete(p.c.id);for(const[k,v]of calls)if(v===p.c.id)calls.delete(k)}}
- const need=p=>!p.c||!p.voice;
- H.von=p=>{if(!p.c)return 'اختار شخصية أول';p.voice=true;p.ch='';p.talk='';p.vkey='';send(p.ws,{t:'vready',id:p.c.id,ice:ice()});update()};
- H.voff=p=>{if(need(p))return;hang(p);p.voice=false;update()};
- H.vch=(p,m)=>{if(need(p))return;if(typeof m.ch!=='string'||!allowed(p,m.ch))return 'ما تگدر تدخل هاي القناة';p.ch=m.ch;p.talk='';log('voice_channel',{char:p.c.id,ch:m.ch});update()};
- H.vtalk=(p,m)=>{if(need(p))return;p.talk=['near','radio','call'].includes(m.to)?m.to:'';update()};
- H.vsig=(p,m)=>{if(need(p))return;const o=get(m.to);if(!o||!o.voice||!link(p,o).length)return;send(o.ws,{t:'vsig',from:p.c.id,data:m.data})};
- H.call=(p,m)=>{if(need(p))return 'شغل الصوت أول';const o=get(m.to);if(!o||o===p||!o.voice)return 'اللاعب ما متاح';if(p.call||o.call||calls.has(o.c.id))return 'الخط مشغول';calls.set(o.c.id,p.c.id);send(o.ws,{t:'vring',from:p.c.id,name:name(p)})};
- H.answer=(p,m)=>{if(need(p))return;const from=calls.get(p.c.id),o=get(from);calls.delete(p.c.id);if(!o)return;if(!m.yes)return send(o.ws,{t:'vend'});p.call=from;o.call=p.c.id;log('call',{a:from,b:p.c.id});update()};
- H.hangup=p=>{if(need(p))return;hang(p);send(p.ws,{t:'vend'});update()};
- const timer=setInterval(update,400);
- return{leave(p){if(p.c){hang(p);p.voice=false;p.vkey=''}},stop(){clearInterval(timer)}}};
+// Two real Chromium clients + real server: verifies audio actually flows. Usage: electron --no-sandbox voice.js <project dir>
+const {app,BrowserWindow}=require('electron'),path=require('path'),root=process.argv.slice(-1)[0];
+app.commandLine.appendSwitch('use-fake-device-for-media-stream');app.commandLine.appendSwitch('use-fake-ui-for-media-stream');app.commandLine.appendSwitch('allow-file-access-from-files');app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');app.disableHardwareAcceleration();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));let fail=0;const ok=(c,n)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fail++};
+app.whenReady().then(async()=>{const port=process.env.PORT;
+ const make=async(user)=>{const w=new BrowserWindow({show:false,webPreferences:{webSecurity:false,backgroundThrottling:false,partition:user}});await w.loadURL('file://'+path.join(root,'assets/launcher.html'));
+  const js=c=>w.webContents.executeJavaScript(c,true);
+  await js(`document.open();document.write('<div id=mn></div><button id=mb></button><div id=st></div>');document.close();
+   window.friends=new Map();window.me={x:0,z:0,v:0,y:0,a:0};window.toast=()=>{};window.confirm=()=>true;window.T=[];
+   window.ws=new WebSocket('ws://127.0.0.1:${port}');window.OC={up:()=>ws.readyState<2,out:o=>ws.readyState===1&&ws.send(JSON.stringify(o))};
+   const s=document.createElement('script');s.src='file://${path.join(root,'assets/voice.js')}';document.body.appendChild(s);
+   ws.onmessage=e=>{const m=JSON.parse(e.data);T.push(m.t);if(m.t==='state'){window.me.x=m.c.x;window.cid=m.c.id}if(m.t==='pos')friends.set(m.id,{t:m});window.OCV&&OCV(m)};0`);
+  await sleep(600);const out=o=>js(`OC.out(${JSON.stringify(o)})`);await out({t:'register',user,pass:'password1'});await sleep(400);await out({t:'create',slot:0,first:'Voice',last:'Test',gender:'male'});await sleep(200);await out({t:'select',slot:0});await sleep(400);
+  await js(`document.getElementById('vtalk').onpointerdown({});0`);await sleep(800);return{js,out,id:await js('cid')}};
+ // decoded sound level of what this client receives (WebAudio analyser, not packet counters)
+ const bytes=c=>c.js(`(async()=>{let b=0,peak=0;const ps=[...VOICE.peers.values()];for(const p of ps)for(const r of (await p.pc.getStats()).values())if(r.type==='inbound-rtp')b+=r.bytesReceived;
+  if(ps[0]&&ps[0].audio.srcObject){const ac=new AudioContext();await ac.resume();const an=ac.createAnalyser();ac.createMediaStreamSource(ps[0].audio.srcObject).connect(an);const d=new Float32Array(an.fftSize);for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,50));an.getFloatTimeDomainData(d);for(const x of d)peak=Math.max(peak,Math.abs(x))}ac.close()}
+  return{b,e:peak,n:ps.length,v:ps.map(p=>p.gain)[0]||0}})()`);
+ const A=await make('alice'),B=await make('bobby');await A.js(`document.getElementById('vtalk').onpointerup();0`);
+ await A.js(`VOICE.set('mode','open')`);await B.js(`VOICE.set('mode','open')`);await sleep(3000);
+ let a=await bytes(A),b=await bytes(B);ok(a.n===1&&b.n===1,'nearby players connected over WebRTC');ok(a.b>1000&&b.b>1000&&a.e>0.02&&b.e>0.02,'audio flows both ways '+a.b+'/'+b.b+' bytes, level '+b.e.toFixed(3));ok(b.v>0.9,'full volume when close');
+ await B.js('me.x+=20');await sleep(600);b=await bytes(B);ok(b.v>0.2&&b.v<0.6,'volume falls with distance '+b.v.toFixed(2));
+ await B.js('me.x-=20');await A.js(`VOICE.set('muted',true)`);await sleep(600);await sleep(1000);const m2=await bytes(B);ok(m2.e<0.005&&m2.v===0,'mute stops the audio');await A.js(`VOICE.set('muted',false)`);
+ let x=6;const walk=async to=>{while(Math.abs(to-x)>0){x+=Math.sign(to-x)*Math.min(8,Math.abs(to-x));await A.out({t:'pos',x,y:0,z:2,a:0});await sleep(120)}await sleep(900)};
+ await walk(150);ok((await bytes(A)).n===0&&(await bytes(B)).n===0,'far players are disconnected');
+ await A.out({t:'vch',ch:'police'});await sleep(400);ok((await A.js('T.includes("error")')),'civilian refused from police channel');
+ await A.out({t:'vch',ch:'g:wolves'});await B.out({t:'vch',ch:'g:wolves'});await A.js(`VOICE.set('to','radio')`);await B.js(`VOICE.set('to','radio')`);await sleep(3000);b=await bytes(B);ok(b.n===1&&b.b>1000&&b.v===1,'group channel works at any distance');
+ await A.out({t:'vch',ch:''});await B.out({t:'vch',ch:''});await sleep(800);await A.out({t:'call',to:B.id});await sleep(600);await A.js(`VOICE.set('to','call')`);await B.js(`VOICE.set('to','call')`);await sleep(3000);b=await bytes(B);ok(b.n===1&&b.b>1000&&b.v===1,'private call carries audio');
+ await A.out({t:'hangup'});await sleep(900);ok((await bytes(B)).n===0,'hang up ends the call');
+ console.log(fail?'VOICE TEST FAILED':'ALL VOICE TESTS PASSED');app.exit(fail)});
